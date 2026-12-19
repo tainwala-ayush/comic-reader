@@ -1,5 +1,6 @@
-// Cache-first service worker. The app shell is cached on install; the big OCR files are cached the first time they are used.
-const CACHE = 'comic-reader-v2';
+// App files (html/js/css) are network-first so updates show up immediately, with the cache as the offline fallback.
+// The big, never-changing vendor files (OCR, PDF, RAR) are cache-first and cached the first time they are used.
+const CACHE = 'comic-reader-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'source.js', 'ocr.js', 'text.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -14,11 +15,15 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-      return res;
-    })),
-  );
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  const store = (res) => {
+    if (res.ok && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  };
+  if (url.pathname.includes('/vendor/')) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then(store)));
+  } else {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(store).catch(() => caches.match(req)));
+  }
 });

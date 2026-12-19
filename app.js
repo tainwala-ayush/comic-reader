@@ -230,5 +230,8 @@ if (synth) { fillVoices(); synth.onvoiceschanged = fillVoices; }
 $('voice').onchange = (e) => { settings.voice = e.target.value; store.set('voice', settings.voice); };
 
 if ('serviceWorker' in navigator) {
+  // When a new version takes over, reload once so the page matches it (unless a comic is open).
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !comic) location.reload(); });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
