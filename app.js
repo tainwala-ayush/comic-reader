@@ -2,7 +2,7 @@ import { openComic } from './source.js';
 import { readPage } from './ocr.js';
 import * as lib from './store.js';
 
-const VERSION = 5;
+const VERSION = 6;
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -202,10 +202,8 @@ const synth = window.speechSynthesis;
 function stopSpeech() { token++; synth?.cancel(); }
 
 function voiceByUri(uri) { return (synth?.getVoices() || []).find((v) => v.voiceURI === uri) || null; }
-function pickVoice() {
-  const voices = synth?.getVoices() || [];
-  return voiceByUri(settings.voice) || voices.find((v) => v.lang?.toLowerCase().startsWith('en') && v.localService) || voices.find((v) => v.lang?.toLowerCase().startsWith('en')) || null;
-}
+// An empty setting means "System default": no voice is set on the utterance, so the phone uses its own default.
+function pickVoice() { return settings.voice ? voiceByUri(settings.voice) : null; }
 
 function speakFrom(i) {
   if (!synth) { status('This browser has no speech synthesis.'); return; }
@@ -354,7 +352,7 @@ $('rate').oninput = (e) => {
 
 function fillVoices() {
   const voices = (synth?.getVoices() || []).filter((v) => v.lang?.toLowerCase().startsWith('en') || v.voiceURI === settings.voice);
-  for (const [id, key, first] of [['voice', 'voice', null], ['capVoice', 'capVoice', 'Same voice, lower pitch']]) {
+  for (const [id, key, first] of [['voice', 'voice', 'System default (your phone\'s voice)'], ['capVoice', 'capVoice', 'Same voice, lower pitch']]) {
     const sel = $(id);
     sel.innerHTML = '';
     if (first) { const o = document.createElement('option'); o.value = ''; o.textContent = first; sel.appendChild(o); }
@@ -363,7 +361,8 @@ function fillVoices() {
       o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})${v.localService ? '' : ' · online'}`;
       sel.appendChild(o);
     });
-    if (key === 'voice') { const chosen = pickVoice(); if (chosen) sel.value = chosen.voiceURI; } else sel.value = settings.capVoice;
+    sel.value = settings[key];
+    if (sel.value !== settings[key]) sel.value = '';
   }
 }
 if (synth) { fillVoices(); synth.onvoiceschanged = fillVoices; }

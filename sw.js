@@ -1,6 +1,6 @@
 // App files (html/js/css) are network-first so updates show up immediately, with the cache as the offline fallback.
 // The big, never-changing vendor files (OCR, PDF, RAR) are cache-first and cached the first time they are used.
-const CACHE = 'comic-reader-v6';
+const CACHE = 'comic-reader-v7';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'source.js', 'ocr.js', 'text.js', 'paddle.js', 'panels.js', 'store.js', 'split.js', 'words.txt', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
