@@ -1,5 +1,5 @@
 // Cache-first service worker. The app shell is cached on install; the big OCR files are cached the first time they are used.
-const CACHE = 'comic-reader-v1';
+const CACHE = 'comic-reader-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'source.js', 'ocr.js', 'text.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

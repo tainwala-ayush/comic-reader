@@ -9,11 +9,21 @@ function fitSize(w, h) {
   return [Math.round(w * k), Math.round(h * k)];
 }
 
+// Decide by the file's first bytes, not its name: many ".cbr" files are really zips and vice versa.
+async function sniff(file) {
+  const b = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const str = (n) => String.fromCharCode(...b.slice(0, n));
+  if (str(4) === '%PDF') return 'pdf';
+  if (str(4) === 'Rar!') return 'rar';
+  if (str(2) === 'PK') return 'zip';
+  return null;
+}
+
 export async function openComic(file) {
-  const name = file.name || 'comic';
-  const isPdf = /\.pdf$/i.test(name) || file.type === 'application/pdf';
-  if (isPdf) return openPdf(file);
-  if (/\.cb7$|\.cbr$|\.rar$/i.test(name)) throw new Error('CBR/RAR files are not supported. Convert to CBZ or PDF.');
+  const kind = (await sniff(file)) || (/\.pdf$/i.test(file.name) ? 'pdf' : /\.(cbr|rar)$/i.test(file.name) ? 'rar' : 'zip');
+  if (kind === 'pdf') return openPdf(file);
+  if (kind === 'rar') return openCbr(file);
+  if (/\.(cb7|7z)$/i.test(file.name)) throw new Error('CB7/7z files are not supported. Convert to CBZ or PDF.');
   return openCbz(file);
 }
 
@@ -46,18 +56,44 @@ async function openCbz(file) {
   return {
     pageCount: names.length,
     async render(i) {
-      const blob = await zip.files[names[i]].async('blob');
-      const bmp = await createImageBitmap(blob);
-      const [w, h] = fitSize(bmp.width, bmp.height);
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(bmp, 0, 0, w, h);
-      bmp.close?.();
-      return canvas;
+      return toCanvas(await zip.files[names[i]].async('blob'));
+    },
+  };
+}
+
+async function toCanvas(blob) {
+  const bmp = await createImageBitmap(blob);
+  const [w, h] = fitSize(bmp.width, bmp.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(bmp, 0, 0, w, h);
+  bmp.close?.();
+  return canvas;
+}
+
+async function openCbr(file) {
+  const { createExtractorFromData } = await import('./vendor/unrar/unrar.min.js');
+  const wasmBinary = await (await fetch(new URL('./vendor/unrar/unrar.wasm', location.href))).arrayBuffer();
+  const data = new Uint8Array(await file.arrayBuffer());
+  let extractor;
+  try {
+    extractor = await createExtractorFromData({ wasmBinary, data });
+  } catch (e) {
+    throw new Error('Could not read this RAR archive (' + (e.message || e) + ')');
+  }
+  const headers = [...extractor.getFileList().fileHeaders];
+  if (headers.some((h) => h.flags.encrypted)) throw new Error('This archive is password protected.');
+  const names = headers.filter((h) => !h.flags.directory && isImage(h.name)).map((h) => h.name).sort(naturalSort);
+  if (!names.length) throw new Error('No images found in this archive.');
+  return {
+    pageCount: names.length,
+    async render(i) {
+      const [{ extraction }] = [...extractor.extract({ files: [names[i]] }).files];
+      return toCanvas(new Blob([extraction.slice()])); // v2 API: `extraction` is the bytes themselves
     },
   };
 }
