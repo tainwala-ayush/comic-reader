@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comic Reader</title>
+<meta name="theme-color" content="#14110f">
+<meta name="description" content="Reads comics aloud on your phone. Open a PDF or CBZ; text is found on-device with OCR and spoken with the phone's own voice.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Comic Reader</h1>
+  <button id="openBtn" class="pill">Open comic</button>
+  <button id="settingsBtn" class="icon" aria-label="Settings">&#9881;</button>
+  <input id="fileInput" type="file" accept=".pdf,.cbz,.zip,application/pdf,application/zip,application/vnd.comicbook+zip" hidden>
+</header>
+
+<main>
+  <section id="welcome">
+    <p>Open a <b>PDF</b> or <b>CBZ</b> comic from your phone. Each page is read on your device and the text is spoken aloud.</p>
+    <p class="dim">Nothing is uploaded. The first page takes a little longer while the OCR engine starts.</p>
+    <button id="openBtn2" class="big">Choose comic</button>
+  </section>
+
+  <section id="reader" hidden>
+    <div id="pageWrap"><div id="hl" hidden></div></div>
+    <div id="status" role="status"></div>
+    <ol id="bubbles"></ol>
+  </section>
+</main>
+
+<nav id="controls" hidden>
+  <button id="prev" class="icon" aria-label="Previous page">&#9198;</button>
+  <button id="back" class="icon" aria-label="Previous bubble">&#9664;</button>
+  <button id="play" class="play" aria-label="Play">&#9654;</button>
+  <button id="fwd" class="icon" aria-label="Next bubble">&#9654;</button>
+  <button id="next" class="icon" aria-label="Next page">&#9197;</button>
+  <div id="pageInfo"><span id="pageNo">0</span> / <span id="pageTotal">0</span></div>
+</nav>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <label>Voice <select id="voice"></select></label>
+    <label>Speed <output id="rateOut">1.0×</output>
+      <input id="rate" type="range" min="0.6" max="2" step="0.1" value="1"></label>
+    <label class="row"><input id="autoplay" type="checkbox" checked> Turn pages automatically</label>
+    <label class="row"><input id="rtl" type="checkbox"> Right-to-left (manga)</label>
+    <label class="row"><input id="showImg" type="checkbox" checked> Show page image</label>
+    <label>Jump to page <input id="jump" type="number" min="1" inputmode="numeric"></label>
+    <div class="actions">
+      <button id="jumpBtn" value="jump">Go</button>
+      <button value="close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/jszip/jszip.min.js" defer></script>
+<script src="vendor/tesseract/tesseract.min.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
