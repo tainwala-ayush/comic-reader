@@ -72,7 +72,9 @@ export function cleanText(raw) {
   let t = raw.replace(/(\w)-\s+(?=[a-z])/g, '$1').replace(/\s+/g, ' ').trim();
   t = t.replace(/[|_~^`]+/g, ' ').replace(/\s+/g, ' ').trim();
   const letters = t.replace(/[^A-Za-z]/g, '');
-  if (letters.length > 3 && t === t.toUpperCase()) {
+  const upper = (t.match(/[A-Z]/g) || []).length;
+  // Comic lettering is all caps; OCR sometimes returns a few lowercase letters, so treat mostly-caps text as caps.
+  if (letters.length > 3 && upper / letters.length >= 0.6) {
     t = t.toLowerCase()
       .replace(/(^|[.!?]\s+)([a-z])/g, (_, p, c) => p + c.toUpperCase())
       .replace(/\bi\b/g, 'I')
@@ -104,10 +106,60 @@ export function splitWideLines(lines, gapFactor = 2.2) {
   });
 }
 
-export function extractBubbles(lines, { rtl = false, minConf = 50 } = {}) {
+// Sound effects (BOOM, KRAK) are lettered much bigger than dialogue. Drop short lines that tower over the page's usual text height.
+export function dropSfx(lines, factor = 2.2) {
+  if (lines.length < 4) return lines;
+  const hs = lines.map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
+  const med = hs[hs.length >> 1];
+  return lines.filter((l) => {
+    const words = l.text.trim().split(/\s+/).length;
+    return !((l.bbox.y1 - l.bbox.y0) > factor * med && words <= 3);
+  });
+}
+
+export function panelIndex(b, panels) {
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  let best = -1, bd = Infinity;
+  panels.forEach((p, i) => {
+    const dx = Math.max(p.x0 - cx, 0, cx - p.x1), dy = Math.max(p.y0 - cy, 0, cy - p.y1);
+    const d = Math.hypot(dx, dy);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+
+// Read panel by panel (panels come already in reading order), then bubble by bubble inside each panel.
+export function orderByPanels(bubbles, panels, rtl = false) {
+  if (!panels || panels.length < 2) return orderBubbles(bubbles, rtl);
+  const groups = panels.map(() => []);
+  bubbles.forEach((b) => groups[panelIndex(b, panels)].push(b));
+  return groups.flatMap((g, i) => orderBubbles(g, rtl).map((b) => ({ ...b, panel: i })));
+}
+
+// Narration boxes: tinted fill (usually yellow/cream), or a wide flat box hugging a panel's top or bottom edge.
+export function isCaption(b, panel, fill) {
+  if (fill) {
+    const mx = Math.max(fill.r, fill.g, fill.b), mn = Math.min(fill.r, fill.g, fill.b);
+    const sat = mx ? (mx - mn) / mx : 0;
+    if (sat > 0.22 && mx > 140) return true;
+  }
+  if (panel) {
+    const ph = panel.y1 - panel.y0, pw = panel.x1 - panel.x0;
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const edge = b.y0 - panel.y0 < 0.08 * ph || panel.y1 - b.y1 < 0.08 * ph;
+    if (edge && bw >= 0.85 * pw && bw / Math.max(1, bh) >= 3) return true;
+  }
+  return false;
+}
+
+export function extractBubbles(lines, { rtl = false, minConf = 50, panels = [], skipSfx = true, fillOf = null } = {}) {
   const good = splitWideLines(lines.filter((l) => usableLine(l, minConf)));
-  const bubbles = groupLines(good)
+  const kept = skipSfx ? dropSfx(good) : good;
+  const bubbles = groupLines(kept)
     .map((b) => ({ ...b, text: cleanText(b.text) }))
     .filter((b) => alnum(b.text) >= 2);
-  return orderBubbles(bubbles, rtl);
+  return orderByPanels(bubbles, panels, rtl).map((b) => ({
+    ...b,
+    caption: isCaption(b, panels[b.panel], fillOf ? fillOf(b) : null),
+  }));
 }
