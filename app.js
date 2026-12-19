@@ -2,7 +2,7 @@ import { openComic } from './source.js';
 import { readPage } from './ocr.js';
 import * as lib from './store.js';
 
-const VERSION = 6;
+const VERSION = 7;
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -106,7 +106,6 @@ function markCurrent() {
   hl.style.top = `${((b.y0 - pad) / canvas.height) * 100}%`;
   hl.style.width = `${((b.x1 - b.x0 + 2 * pad) / canvas.width) * 100}%`;
   hl.style.height = `${((b.y1 - b.y0 + 2 * pad) / canvas.height) * 100}%`;
-  $('bubbles').children[cur]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // Tap a speech bubble on the page image to start reading from it.
